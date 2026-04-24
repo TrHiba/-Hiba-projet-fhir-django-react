@@ -1,0 +1,51 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:13
+    container_name: fhir_db
+    environment:
+      - POSTGRES_DB=fhir_db
+      - POSTGRES_USER=fhir_user
+      - POSTGRES_PASSWORD=fhir_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  backend:
+    build: ./backend
+    container_name: fhir_backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DEBUG=1
+      - FHIR_BASE_URL=https://hapi.fhir.org/baseR4
+      - ALLOWED_HOSTS=*
+      - DB_NAME=fhir_db
+      - DB_USER=fhir_user
+      - DB_PASSWORD=fhir_password
+      - DB_HOST=db
+      - DB_PORT=5432
+    volumes:
+      - ./backend:/app
+    command: python manage.py runserver 0.0.0.0:8000
+    depends_on:
+      - db
+
+  frontend:
+    build: ./frontend
+    container_name: fhir_frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8000/api
+    depends_on:
+      - backend
+    command: npm run dev -- --host 0.0.0.0
+
+volumes: {}
+  postgres_data:
